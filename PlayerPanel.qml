@@ -206,7 +206,7 @@ ColumnLayout {
             onLoaded: if (root.m.keyboardRequest) Qt.callLater(root.focusInput)
             objectName: "islandToolLoader"
             Layout.fillWidth: true
-            active: root.tools && root.panelExpanded && root.m.pageAvailable
+            active: root.tools && (root.panelExpanded || root.m.warm) && root.m.pageAvailable
             visible: active
             sourceComponent: root.m.page === "timer" ? clockView :
                 root.m.page === "translate" ? textView : root.m.page === "notes" ? noteView :

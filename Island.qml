@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Shapes
 import "IslandMetrics.js" as Metrics
 import "Options.js" as Options
 import "Studio.js" as Design
@@ -15,7 +16,10 @@ IslandWindow {
     readonly property string outputName: screen ? screen.name : ""
     readonly property var d: m.visualDesign(m.designFor(outputName))
     readonly property var barFace: m.barFor(outputName)
-    readonly property bool docked: !!barFace
+    // Attached to the top edge of the screen, over the bar.
+    readonly property bool dock: m.edgeDrop
+    readonly property bool peeking: dock && !expanded && m.peek === outputName
+    readonly property bool docked: !dock && !!barFace
     readonly property bool suppressed: docked && !expanded
     readonly property bool customized: d.designed
     function activatePart(key) {
@@ -34,24 +38,24 @@ IslandWindow {
     readonly property bool configuring: m.preferencesOpen && expanded
     readonly property bool toolsOpen: expanded && !configuring && m.page !== "player"
     readonly property bool incoming: dropZone.containsDrag && !m.dragging && dropZone.enabled
-    readonly property bool shelfOpen: m.shelfEnabled && !configuring && (incoming || revealed || docked && expanded && m.hasFiles)
+    readonly property bool shelfOpen: m.shelfEnabled && !configuring && (incoming || revealed || (docked || dock) && expanded && m.hasFiles) && (!dock || expanded)
     readonly property bool showTrack: m.playerPanel
     readonly property bool showBars: showTrack && !configuring && !toolsOpen && m.playing && m.audioAllowed && m.option("spectrum")
     readonly property bool showTask: !expanded && !m.hud.kind && !!m.live.first &&
         d.tabs.some(t=>t.key==="tasks" && t.mode!=="off")
-    readonly property bool brief: !configuring && (!!m.hud.kind || showTask)
+    readonly property bool brief: !configuring && (!!m.hud.kind || showTask) && (!dock || expanded)
     readonly property bool solo: !customized && brief && !expanded && !showTrack && (!shelfOpen || showTask) && !m.hasFiles && (!m.aiVisible || showTask)
-    readonly property bool activityOnly: !customized && !expanded && !showTrack && m.aiVisible && !showTask
-    readonly property bool small: !customized && !expanded && !showTrack && !brief && !shelfOpen && !activityOnly
+    readonly property bool activityOnly: !dock && !customized && !expanded && !showTrack && m.aiVisible && !showTask
+    readonly property bool small: !dock && !customized && !expanded && !showTrack && !brief && !shelfOpen && !activityOnly
     readonly property bool clockEnabled: !!m.option("idleClock") && !!m.option("idleHandle")
-    readonly property bool compact: !expanded && !small && !solo && !activityOnly
-    readonly property string placement: docked ? barFace.popupSide : d.anchor==="follow" ? m.option("placement") : d.anchor
+    readonly property bool compact: !dock && !expanded && !small && !solo && !activityOnly
+    readonly property string placement: dock ? "topCenter" : docked ? barFace.popupSide : d.anchor==="follow" ? m.option("placement") : d.anchor
     readonly property bool bottom: placement.startsWith("bottom")
     readonly property bool left: placement.endsWith("Left")
     readonly property bool right: placement.endsWith("Right")
     readonly property int screenW: screen && screen.width > 0 ? screen.width : u(1024)
     readonly property int screenH: screen && screen.height > 0 ? screen.height : u(768)
-    readonly property var metrics: Metrics.bounds(screenW, screenH, plugin.s(1), u(m.option("topGap")))
+    readonly property var metrics: Metrics.bounds(screenW, screenH, plugin.s(1), dock ? 0 : u(m.option("topGap")))
     readonly property int gap: metrics.gap
     // Never force a minimum greater than a small output's actual size.
     readonly property int available: Math.max(1, metrics.height - 2 * padY - u(8))
@@ -61,13 +65,13 @@ IslandWindow {
     readonly property int padY: u(expanded ? 13 : compact || activityOnly ? 7 : 6)
     readonly property int primaryHeight: expanded ? panel.height : small ? handle.height : activityOnly ? aiLine.height : compact ? mini.height : 0
     readonly property int infoHeight: brief ? statusLine.height + (solo ? 0 : u(8)) : 0
-    readonly property bool split: !customized && m.option("splitActivities") && !expanded && !brief && !shelfOpen
+    readonly property bool split: !dock && !customized && m.option("splitActivities") && !expanded && !brief && !shelfOpen
     readonly property int railRoom: maxWidth - mainWidth
-    readonly property int targetWidth: Math.min(maxWidth, mainWidth + (rail.implicitWidth ? rail.implicitWidth + u(6) : 0))
+    readonly property int targetWidth: dock && !expanded ? u(peeking ? 150 : 110) : Math.min(maxWidth, mainWidth + (rail.implicitWidth ? rail.implicitWidth + u(6) : 0))
     readonly property int mainWidth: expanded ? panelWidth : small ? Metrics.boundedWidth(u(m.hasFiles ? 134 : 112), maxWidth)
         : activityOnly && !shelfOpen ? Math.min(maxWidth, u(m.hasFiles ? 302 : 256))
         : solo ? Math.min(maxWidth, u(m.volumeVisible || m.hud.kind === "lock" ? 228 : 332)) : compactWidth
-    readonly property int targetHeight: Math.max(1, Math.min(metrics.height, Math.ceil(2 * padY + primaryHeight + infoHeight
+    readonly property int targetHeight: dock && !expanded ? (peeking ? u(14) : 0) : Math.max(1, Math.min(metrics.height, Math.ceil(2 * padY + primaryHeight + infoHeight
         + (shelfOpen ? u(8) + shelf.implicitHeight : 0))))
     readonly property int ms: mounted && !m.sessionLocked ? (d.customMotion ? d.speed : Options.motionMs(plugin)) : 0
     readonly property bool animated: ms > 0
@@ -80,15 +84,19 @@ IslandWindow {
     // Arm on the first visit to this output. A shortcut may open the island
     // with the pointer on another screen, including during an earlier timer.
     property bool visited: false
-    onExpandedChanged: visited = expanded && hover.hovered
+    onExpandedChanged: {
+        visited = expanded && (hover.hovered || m.dropped);
+        if (!expanded) m.dismissed = hover.hovered || m.held === outputName;
+    }
     readonly property var editorFocus: expanded && shell.Window.window ? shell.Window.window.activeFocusItem : null
-    readonly property bool canCollapse: expanded && visited && !!m.option("autoCollapse") && !hover.hovered
+    readonly property bool canCollapse: expanded && visited && !!m.option("autoCollapse") && !hover.hovered && !(dock && m.held === outputName) && !m.chatPinned
         && !playerPanel.menuOpen && !press.active && !incoming && !m.dragging && !m.sessionLocked
         && !(editorFocus && editorFocus.inputMethodComposing)
     Timer {
         id: fold
         objectName: "autoCollapseTimer"
-        interval: (root.m.option("collapseDelay") || 2) * 1000
+        // Opened by resting on the edge and not used since: leave as easily as it came.
+        interval: root.m.dropped ? 600 : (root.m.option("collapseDelay") || 2) * 1000
         running: root.canCollapse
         onTriggered: {
             if (!root.canCollapse) return;
@@ -122,9 +130,14 @@ IslandWindow {
 
     // The capsule keeps the same anchors even while the shelf is open.
     // Moving this surface under a stationary cursor retriggers hover on Sway.
-    layer: expanded ? "overlay" : "top"
+    layer: dock || expanded ? "overlay" : "top"
     shortcutFocus: expanded && !configuring && m.keyboardRequest && (m.page === "chat" || m.page === "notes")
-    exclusiveZone: 0
+    exclusiveZone: dock ? -1 : 0
+    Timer {
+        running: root.expanded && root.m.dropped && root.m.conversing && (hover.hovered || root.m.held === root.outputName)
+        interval: 1200
+        onTriggered: root.m.dropped = false
+    }
     keyboardFocus: expanded
     anchors {
         top: !root.bottom
@@ -145,7 +158,7 @@ IslandWindow {
         leftSatellite: leftPod
         rightSatellite: rightPod
         armed: (root.m.expanded || !!root.m.shelfOwner) && !root.m.sessionLocked
-            && !root.m.dragging && !root.incoming && !root.plugin.windows.isOpen("studio")
+            && !root.m.dragging && !root.incoming && !root.m.dropped && !root.plugin.windows.isOpen("studio")
         onPressed: root.m.foldOutside()
     }
 
@@ -160,11 +173,13 @@ IslandWindow {
         : m.option("shape") === "soft" ? u(12) : u(shelfOpen || expanded || (brief && !solo) ? 25 : 32)
     property real frameCorner: 0
     implicitWidth: panelFootprint
-    implicitHeight: Math.min(metrics.height, Math.max(u(500), animated ? reserveHeight : targetHeight))
+    implicitHeight: Math.min(metrics.height, Math.max(u(500), animated ? reserveHeight : targetHeight) + (dock ? u(40) : 0))
+    // A tab that peeks out leaves the pointer to the edge below it.
+    readonly property bool inert: suppressed || dock && !expanded
     mask: Region {
         x: shell.x; y: shell.y
-        width: root.suppressed ? 0 : shell.width
-        height: root.suppressed ? 0 : shell.height
+        width: root.inert ? 0 : shell.width
+        height: root.inert ? 0 : shell.height
         radius: shell.radius
     }
     function snap() {
@@ -177,12 +192,20 @@ IslandWindow {
         if (!animated) return;
         const next = Qt.size(targetWidth, targetHeight);
         if (resizeMotion.running && sizeMotion.to === next && cornerMotion.to === corner) return;
+        const dropping = shownPhase === "open" && resizeMotion.running && span === m.dropMs;
         resizeMotion.stop();
         if (frameSize === next && frameCorner === corner) {
             reserveHeight = next.height;
             return;
         }
         reserveHeight = Math.max(reserveHeight, targetHeight);
+        // Dropping, peeking and retreating have a motion of their own. A panel
+        // that settles on its height halfway down is still dropping.
+        const phase = !dock ? "" : expanded ? "open" : peeking ? "peek" : "away";
+        const same = !dock || phase === shownPhase && !dropping;
+        shownPhase = phase;
+        span = same ? ms : phase === "open" ? m.dropMs : phase === "peek" ? Math.round(ms * 1.2) : m.retreatMs;
+        curve = same ? Design.timing(d) : phase === "away" ? [0.4, 0, 0.75, 0.55, 1, 1] : spring;
         // Capture the interpolated size, never the previous destination.
         sizeMotion.from = frameSize;
         sizeMotion.to = next;
@@ -194,21 +217,37 @@ IslandWindow {
     onTargetWidthChanged: if (animated) Qt.callLater(fit)
     onTargetHeightChanged: if (animated) Qt.callLater(fit)
     onCornerChanged: if (animated) Qt.callLater(fit)
-    onAnimatedChanged: if (mounted) snap()
+    onAnimatedChanged: if (mounted && !entering) snap()
+    // Picks up speed, runs a little past its size and settles back.
+    readonly property var spring: [0.22, 0, 0.32, 1.045, 0.58, 1.045, 0.74, 1.045, 0.82, 1, 1, 1]
+    property var curve: Design.timing(d)
+    property int span: ms
+    property string shownPhase: "away"
+    property bool entering: false
+    // Start behind the edge, so the first frame is already part of the drop.
+    function enter() {
+        entering = true;
+        frameSize = Qt.size(u(110), 0);
+        frameCorner = corner;
+        mounted = true;
+        entering = false;
+        if (animated) fit();
+        else snap();
+    }
     ParallelAnimation {
         id: resizeMotion
         onFinished: root.reserveHeight = root.frameSize.height
         PropertyAnimation {
             id: sizeMotion
             target: root; property: "frameSize"
-            duration: root.ms
+            duration: root.span
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: Design.timing(root.d)
+            easing.bezierCurve: root.curve
         }
         NumberAnimation {
             id: cornerMotion
             target: root; property: "frameCorner"
-            duration: root.ms
+            duration: root.span
             easing: sizeMotion.easing
         }
     }
@@ -220,6 +259,10 @@ IslandWindow {
     })
     Component.onCompleted: Qt.callLater(function() {
         if (!root) return;
+        if (root.dock) {
+            root.enter();
+            return;
+        }
         root.snap();
         root.mounted = true;
     })
@@ -277,21 +320,46 @@ IslandWindow {
         function onShelfEnabledChanged() { root.revealed = false; }
     }
 
+    // Curves that make a dropped panel flow out of the edge.
+    component Fillet: Shape {
+        id: fillet
+        property bool mirrored: false
+        readonly property real size: Math.min(root.u(16), shell.height)
+        visible: root.dock && size > 0.5
+        width: size
+        height: size
+        preferredRendererType: Shape.CurveRenderer
+        transform: Scale { origin.x: fillet.size / 2; xScale: fillet.mirrored ? -1 : 1 }
+        ShapePath {
+            strokeWidth: -1
+            fillColor: surface.paint
+            startX: 0; startY: 0
+            PathLine { x: fillet.size; y: 0 }
+            PathLine { x: fillet.size; y: fillet.size }
+            PathArc { x: 0; y: 0; radiusX: fillet.size; radiusY: fillet.size; direction: PathArc.Counterclockwise }
+        }
+    }
+    Fillet { x: shell.x - width; y: shell.y }
+    Fillet { mirrored: true; x: shell.x + shell.width; y: shell.y }
+
     Rectangle {
         id: shell
         visible: !root.suppressed
         width: Math.min(parent.width, root.animated ? root.frameSize.width : root.targetWidth)
-        height: Math.min(parent.height, root.animated ? root.frameSize.height : root.targetHeight)
+        height: Math.max(0, Math.min(parent.height, root.animated ? root.frameSize.height : root.dock && !root.mounted ? 0 : root.targetHeight))
         x: root.left ? 0 : root.right ? parent.width - width : Math.round((parent.width - width) / 2)
         y: root.bottom ? parent.height - height : 0
-        radius: Math.min(width / 2, height / 2, root.animated ? root.frameCorner : root.corner)
+        radius: Math.min(width / 2, root.dock ? height : height / 2, root.animated ? root.frameCorner : root.corner)
         color: "transparent"
         property real extra: rail.implicitWidth > 0 ? rail.implicitWidth + root.u(6) : 0
         Behavior on extra { NumberAnimation { duration: root.ms; easing.type: Easing.OutCubic } }
         readonly property int bodyWidth: Math.max(1, width - extra)
         CapsuleSurface {
+            id: surface
+            // Dropped, the upper corners stay behind the edge of the screen.
+            y: root.dock ? -shell.radius : 0
             width: shell.bodyWidth
-            height: shell.height
+            height: shell.height - y
             radius: shell.radius
             scale: !root.expanded && press.active && shell.inHeader(press.point.pressPosition) ? 0.985 : 1
             Behavior on scale {
@@ -299,7 +367,19 @@ IslandWindow {
                 NumberAnimation { duration: Math.min(150, root.ms); easing.type: Easing.OutQuint }
             }
             design: root.d
+            solid: root.dock && root.m.autoOpacity
             fill: root.m.inheritTheme ? root.plugin.theme.base : root.d.bg || root.plugin.theme[root.m.option("background")]
+        }
+        Rectangle {
+            visible: opacity > 0
+            opacity: root.peeking ? 0.7 : 0
+            Behavior on opacity { NumberAnimation { duration: Math.round(root.ms * 0.4) } }
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: shell.height - root.u(7)
+            width: root.u(36)
+            height: root.u(3)
+            radius: height / 2
+            color: root.m.accent
         }
         TapHandler {
             enabled: !root.expanded && root.m.option("gestures")
@@ -541,6 +621,10 @@ IslandWindow {
             active: root.expanded
             ms: root.ms
             inset: root.u(13)
+            // The content comes down with the panel instead of being uncovered.
+            transform: Translate {
+                y: root.dock && root.expanded ? -root.u(30) * (1 - Math.min(1, shell.height / Math.max(1, root.targetHeight))) : 0
+            }
             atBottom: root.bottom
             width: Math.max(1, root.panelWidth - root.u(root.configuring ? 28 : root.d.panelPadding*2))
             height: Math.max(1, Math.min(!root.configuring && root.d.customSize ? root.u(root.d.panelHeight-26) : playerPanel.implicitHeight,
@@ -634,6 +718,18 @@ IslandWindow {
                 receiving: root.incoming
                 rowLimit: Math.min(m.option("maxRows"), Math.max(1, Math.floor(
                     (root.available - root.primaryHeight - root.infoHeight - root.u(70)) / root.u(44))))
+            }
+        }
+
+        // Sees every press before the controls below it do, and passes it on.
+        MouseArea {
+            anchors.fill: parent
+            z: 10
+            enabled: root.expanded && root.m.dropped
+            acceptedButtons: Qt.AllButtons
+            onPressed: mouse => {
+                mouse.accepted = false;
+                Qt.callLater(() => { if (root && root.m) root.m.dropped = false; });
             }
         }
 

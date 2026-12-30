@@ -1,11 +1,12 @@
 {
   "schema": 1,
   "api": 1,
-  "id": "mrquster.dynamic-island",
-  "version": "0.4.2",
-  "name": "Dynamic Island",
+  "id": "hamza-abdelmoumene.dynamic-island-drop",
+  "version": "1.0.0",
+  "name": "Dynamic Island Drop",
   "description": "@description",
   "authors": [
+    "Hamza-Abdelmoumene",
     "MrQuster"
   ],
   "license": "MIT",
@@ -14,7 +15,8 @@
     "media",
     "mpris",
     "files",
-    "chat"
+    "chat",
+    "hover"
   ],
   "icon": "󰎆",
   "i18n": "i18n",
@@ -28,28 +30,73 @@
   ],
   "programs": [
     "python3",
-    { "name": "xdg-open", "optional": true },
-    { "name": "xdg-user-dir", "optional": true },
-    { "name": "kdeconnect-cli", "optional": true },
-    { "name": "busctl", "optional": true },
-    { "name": "secret-tool", "optional": true },
-    { "name": "codex", "optional": true },
-    { "name": "claude", "optional": true },
-    { "name": "opencode", "optional": true },
-    { "name": "agy", "optional": true },
-    { "name": "agentapi", "optional": true },
-    { "name": "gemini", "optional": true },
-    { "name": "ollama", "optional": true },
-    { "name": "aider", "optional": true },
-    { "name": "cursor-agent", "optional": true },
-    { "name": "agent", "optional": true }
+    {
+      "name": "xdg-open",
+      "optional": true
+    },
+    {
+      "name": "xdg-user-dir",
+      "optional": true
+    },
+    {
+      "name": "kdeconnect-cli",
+      "optional": true
+    },
+    {
+      "name": "busctl",
+      "optional": true
+    },
+    {
+      "name": "secret-tool",
+      "optional": true
+    },
+    {
+      "name": "codex",
+      "optional": true
+    },
+    {
+      "name": "claude",
+      "optional": true
+    },
+    {
+      "name": "opencode",
+      "optional": true
+    },
+    {
+      "name": "agy",
+      "optional": true
+    },
+    {
+      "name": "agentapi",
+      "optional": true
+    },
+    {
+      "name": "gemini",
+      "optional": true
+    },
+    {
+      "name": "ollama",
+      "optional": true
+    },
+    {
+      "name": "aider",
+      "optional": true
+    },
+    {
+      "name": "cursor-agent",
+      "optional": true
+    },
+    {
+      "name": "agent",
+      "optional": true
+    }
   ],
   "main": "Main.qml",
   "contributes": {
     "barModules": [
       {
         "id": "island",
-        "name": "Dynamic Island",
+        "name": "Dynamic Island Drop",
         "icon": "󰎆",
         "face": "IslandBar.qml"
       }
@@ -61,6 +108,11 @@
         "perScreen": true
       },
       {
+        "id": "edge",
+        "file": "Edge.qml",
+        "perScreen": true
+      },
+      {
         "id": "studio",
         "file": "StudioWindow.qml"
       }
@@ -68,7 +120,7 @@
     "menuItems": [
       {
         "id": "island",
-        "name": "Dynamic Island",
+        "name": "Dynamic Island Drop",
         "icon": "󰎆",
         "action": {
           "ipc": "toggle"

@@ -179,6 +179,7 @@ Item {
         cancelled = completed = false;
         requestSerial = requestSerial >= 2147483647 ? 1 : requestSerial + 1;
         payload = JSON.stringify({requestId: requestSerial, provider: provider, model: model, prompt: text, connection: connection(provider),
+            contextFolder: provider === "claude" && host.option("personalContext") ? plugin.dataDir : "",
             access: mode, confirmedFull: fullGrant, workspace: mode === "chat" ? "" : folder(provider),
             allowArgv: handoff && allowArgv === true, history: handoff || mode !== "chat" ? [] : Chat.history(rows)});
         requestThread = thread;

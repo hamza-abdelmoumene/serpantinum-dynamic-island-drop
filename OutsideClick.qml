@@ -24,7 +24,7 @@ PluginWindow {
     screen: island.screen
     anchors { top: true; bottom: true; left: true; right: true }
     layer: "overlay"
-    exclusiveZone: 0
+    exclusiveZone: island.exclusiveZone
     WlrLayershell.namespace: "serpantinum-plugin-dynamic-island-dismiss"
 
     // On another display a fullscreen client can hide the compact island.

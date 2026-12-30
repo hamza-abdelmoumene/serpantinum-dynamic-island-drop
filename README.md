@@ -1,18 +1,52 @@
-# Dynamic Island
+# Dynamic Island Drop
 
-A compact panel for Serpantinum 2.8.0 and later. Control the current track, drop files for later, open a shared note or switch to a chat without leaving the desktop. The interface follows Serpantinum by default and falls back to English. Choose any of the 26 bundled languages under **Settings → Style → Language** to override the shell language.
+[MrQuster's Dynamic Island](https://github.com/MrQuster/serpantinum-dynamic-island), hidden until you want it. Rest the pointer on the top middle of the screen and the island drops from the edge, over the bar. Move away and it slides back up.
 
-![Dynamic Island showing Live Activities on the Serpantinum desktop](preview.png)
+![The island dropped from the top edge of the screen, over the bar](preview.png)
+
+This is a modified version of Dynamic Island 0.4.2. The music player, chat, notes, timer, translation, calendar, phone and file shelf are MrQuster's work and work the same way. Please report problems with the drop here, not to the original.
 
 ## Install
 
-The plugin ID is `mrquster.dynamic-island`. To install directly from this repository, review the code and run
+You need Serpantinum 2.8.0 or newer and `python3`. Disable or remove the original Dynamic Island first: use only one of the two.
 
 ```sh
-serpantinum plugin install MrQuster/serpantinum-dynamic-island@main
+serpantinum plugin install Hamza-Abdelmoumene/serpantinum-dynamic-island-drop
 ```
 
-Enable **Dynamic Island** in Serpantinum's plugin settings. Use one installation at a time. For development, run `serpantinum plugin link .` in a local checkout instead of installing a second copy.
+## What is different
+
+- Rest the pointer on the top middle of the screen. A small tab peeks out, and a moment later the island drops. A click on the edge drops it at once, and a quick pass does nothing.
+- It opens on the player while music is playing, and otherwise on the page you used last.
+- If you only looked, it goes back soon after the pointer leaves. After a click it follows **Collapse delay**. A chat you use stays open.
+- Drag files to the same place to put them on the shelf.
+- It stays away while an app is fullscreen, and closes when you open another popup of the shell.
+- It works with the bar on any side. With a top bar that hides itself, the edge belongs to the bar, so use a shortcut there instead.
+- While it waits, no capsule is shown. Turn off **Settings → Style → Drop from the top edge** to get the original behaviour back, with its placements.
+
+Shortcuts work as before:
+
+```sh
+serpantinum plugin ipc hamza-abdelmoumene.dynamic-island-drop toggle
+```
+
+### Personal context for the chat
+
+Off by default. Switch it on under **Settings → AI → Personal context**, and Claude gets your own notes with each question: what you study, how you like answers, what you are working on. Other assistants never get them.
+
+- The notes are in `~/.local/share/serpantinum/plugin-data/hamza-abdelmoumene.dynamic-island-drop/context.md`. The file is created and opened the first time. Later: `serpantinum plugin ipc hamza-abdelmoumene.dynamic-island-drop context`.
+- They are not part of the plugin's settings, so they do not leave with a preset. They are sent to Claude when you ask something, so do not write passwords there.
+- For notes that change, such as the tasks of today, put a Python program named `context.py` in the same folder. It runs before each question and prints `{"text": "...", "tools": []}`. `tools` may name Claude connectors that a chat can use, such as `mcp__claude_ai_Google_Calendar__list_events`. A chat uses them without asking, so list only ones that read.
+
+API keys saved in the original are not shared with this version. Add them again if you use them.
+
+## Credits
+
+Dynamic Island is by [MrQuster](https://github.com/MrQuster), under the MIT license. The drop from the top edge is by Hamza-Abdelmoumene, under the same license.
+
+# About Dynamic Island
+
+The rest of this page is the original's own documentation.
 
 The compact island uses the shell theme and stays behind fullscreen applications. Click the clock or media capsule to expand it. Shortcuts open on the focused display. Chat and Notes focus the input immediately. Press Escape to release the keyboard. A left click outside the island immediately folds the panel or hover shelf, even when timed collapse is off. The first click dismisses the island and does not activate the window underneath. After opening a panel by shortcut, the collapse timer waits for the first pointer visit. Move the pointer away for two seconds to collapse it. Returning cancels the timer. An open settings dropdown, model picker or player list pauses auto-collapse. Closing the list starts a fresh countdown if the pointer is outside. The Style settings control placement, size, animation speed and the collapse delay. Use the pencil for notes, the calendar for events and the gear for settings.
 
@@ -36,9 +70,9 @@ The compact island uses the shell theme and stays behind fullscreen applications
 - Enable **Task updates via IPC** to report progress from your own scripts. Send `task <build|download> <numeric ID> <start|running|paused|success|error> [done total]`. Use a nonnegative integer ID and omit both counters when the total is unknown. Up to 32 reports are kept in memory. Refresh active tasks within ten minutes. Final states expire after six seconds.
 
 ```sh
-serpantinum plugin ipc mrquster.dynamic-island task build 8 running 34 50
-serpantinum plugin ipc mrquster.dynamic-island tasks
-serpantinum plugin ipc mrquster.dynamic-island task build 8 success 50 50
+serpantinum plugin ipc hamza-abdelmoumene.dynamic-island-drop task build 8 running 34 50
+serpantinum plugin ipc hamza-abdelmoumene.dynamic-island-drop tasks
+serpantinum plugin ipc hamza-abdelmoumene.dynamic-island-drop task build 8 success 50 50
 ```
 
 ## Dynamic Island 0.3.5
@@ -163,9 +197,9 @@ serpantinum plugin link .
 - Включите «Задачи через IPC», чтобы передавать ход работы из скриптов. Формат команды — `task <build|download> <номер> <start|running|paused|success|error> [готово всего]`. Номер — целое число от нуля. Если объём работы неизвестен, пропустите оба счётчика. В памяти хранится до 32 таких задач. Обновляйте активные задачи чаще чем раз в десять минут. Итог виден шесть секунд.
 
 ```sh
-serpantinum plugin ipc mrquster.dynamic-island task build 8 running 34 50
-serpantinum plugin ipc mrquster.dynamic-island tasks
-serpantinum plugin ipc mrquster.dynamic-island task build 8 success 50 50
+serpantinum plugin ipc hamza-abdelmoumene.dynamic-island-drop task build 8 running 34 50
+serpantinum plugin ipc hamza-abdelmoumene.dynamic-island-drop tasks
+serpantinum plugin ipc hamza-abdelmoumene.dynamic-island-drop task build 8 success 50 50
 ```
 
 ## Изменения в 0.3.5
@@ -271,12 +305,12 @@ Codex использует видимые модели из локального
 ## IPC и тесты
 
 ```sh
-serpantinum plugin ipc mrquster.dynamic-island toggle
-serpantinum plugin ipc mrquster.dynamic-island chat
-serpantinum plugin ipc mrquster.dynamic-island timer
-serpantinum plugin ipc mrquster.dynamic-island translate
-serpantinum plugin ipc mrquster.dynamic-island settings
-serpantinum plugin ipc mrquster.dynamic-island status
+serpantinum plugin ipc hamza-abdelmoumene.dynamic-island-drop toggle
+serpantinum plugin ipc hamza-abdelmoumene.dynamic-island-drop chat
+serpantinum plugin ipc hamza-abdelmoumene.dynamic-island-drop timer
+serpantinum plugin ipc hamza-abdelmoumene.dynamic-island-drop translate
+serpantinum plugin ipc hamza-abdelmoumene.dynamic-island-drop settings
+serpantinum plugin ipc hamza-abdelmoumene.dynamic-island-drop status
 python3 -B -m unittest discover -s tests -v
 ```
 

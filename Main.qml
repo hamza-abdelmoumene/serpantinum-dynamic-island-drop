@@ -40,6 +40,9 @@ PluginMain {
     readonly property bool autoOpacity: option("autoOpacity")
     readonly property bool inheritTheme: option("followTheme")
     readonly property bool barMode: option("barMode")
+    // The island waits behind the middle of the top edge of the screen and
+    // always drops from there, see Edge.qml.
+    readonly property bool edgeDrop: option("edgeDrop")
     property var barFaces: []
     function registerFace(face,add) {
         const others = barFaces.filter(b=>b && b!==face);
@@ -418,7 +421,13 @@ PluginMain {
 
     property bool keyboardRequest: false
     property int commandSerial: 0
-    onExpandedChanged: if (!expanded) {
+    onExpandedChanged: {
+        if (expanded) {
+            closeOthers();
+            return;
+        }
+        if (edgeDrop) retreat.restart();
+        dropped = false;
         keyboardRequest = false;
         preferencesOpen = false;
     }
@@ -450,7 +459,107 @@ PluginMain {
         ensurePage();
         preferencesOpen=false;
     }
-    readonly property bool wanted: ready && !hidden && !sessionLocked && (expanded || visiblePlayer
+    // Output whose tab peeks out below the edge.
+    property string peek: ""
+    // Output whose edge has the pointer. A compositor may not tell the panel
+    // that it is under a resting pointer until that pointer moves.
+    property string held: ""
+    // Build the page while the tab rests, so that the drop itself never waits.
+    property bool warm: false
+    // Opened by resting on the edge and not used since.
+    property bool dropped: false
+    // Closed while the pointer was still on it.
+    property bool dismissed: false
+    readonly property int dropMs: Math.round(motionMs * 2.5)
+    readonly property int retreatMs: Math.round(motionMs * 1.1)
+    readonly property bool retreating: retreat.running
+    // A dropped chat stays open when the pointer leaves: from the first click in
+    // it, and while an answer is on its way. Reading for a moment counts as well.
+    readonly property bool conversing: page === "chat" && (ai.busy || ai.rows.length > 0)
+    readonly property bool chatPinned: edgeDrop && page === "chat" && !preferencesOpen && (!dropped || ai.busy)
+    // Keep the window until its panel has slid back up.
+    Timer {
+        id: retreat
+        interval: root.retreatMs + 40
+    }
+    onPeekChanged: {
+        if (peek) return;
+        warm = false;
+        if (!expanded) retreat.restart();
+    }
+    onEdgeDropChanged: {
+        expanded = false;
+        peek = "";
+        held = "";
+    }
+    function dropPage() {
+        const layout = designFor(panelOutput);
+        if (tabState.playing && canOpen("player", layout)) return "player";
+        if (!["player", "notice"].includes(page) && canOpen(page, layout)) return page;
+        return Design.landing(layout, Design.availableTabs(layout, tabState, ""), tabState.playing);
+    }
+    function warmUp() {
+        if (!peek) return;
+        const next = dropPage();
+        if (next === "settings") return;
+        page = next;
+        warm = true;
+    }
+    function showTab(output) {
+        if (!ready || !edgeDrop || sessionLocked || expanded || dragging) return false;
+        hidden = false;
+        panelOutput = output;
+        peek = output;
+        return true;
+    }
+    function drop(output) {
+        if (!edgeDrop || sessionLocked) return;
+        panelOutput = output;
+        const next = dropPage();
+        dropped = true;
+        if (next === "settings") showSettings(false);
+        else showPage(next);
+        peek = "";
+    }
+    // An auto-hidden bar needs the top edge to come back.
+    readonly property bool edgeWanted: {
+        const bar = Shell.Config.rawSettings ? Shell.Config.rawSettings.bar : null;
+        return ready && edgeDrop && !(bar && bar.autohide && (bar.position || "top") === "top");
+    }
+    onEdgeWantedChanged: if (plugin) plugin.windows[edgeWanted ? "open" : "close"]("edge")
+    // A dropped panel covers the bar like one of the shell's popups does, and
+    // only one of them is open at a time.
+    function closeOthers() { if (edgeDrop && expanded) Shell.ShellRouter.closeGroup("popover", ""); }
+    function makeRoom() { if (edgeDrop && expanded && !dragging) expanded = false; }
+    Connections {
+        target: root.edgeDrop ? Shell.ShellRouter.masterWindow : null
+        ignoreUnknownSignals: true
+        function onTargetActiveChanged() { if (target.targetActive !== "hidden") root.makeRoom(); }
+    }
+    Connections {
+        target: root.edgeDrop ? Shell.DashboardController : null
+        function onIsVisibleChanged() { if (Shell.DashboardController.isVisible) root.makeRoom(); }
+    }
+    Connections {
+        target: root.edgeDrop ? Shell.LauncherController : null
+        function onIsVisibleChanged() { if (Shell.LauncherController.isVisible) root.makeRoom(); }
+    }
+    Connections {
+        target: root.edgeDrop ? Shell.ClipboardController : null
+        function onIsVisibleChanged() { if (Shell.ClipboardController.isVisible) root.makeRoom(); }
+    }
+    // The user's own notes for the chat stay in the plugin's data folder, see
+    // context.py. Switched on the first time, they are created and opened.
+    readonly property bool personalContext: ready && option("personalContext")
+    onPersonalContextChanged: if (personalContext) openContext(false)
+    function openContext(always) {
+        return plugin.exec(["python3", "-I", "-B", plugin.path + "/context.py", plugin.dataDir], (code, out) => {
+            let made = {};
+            try { made = JSON.parse(out); } catch (_) {}
+            if (made.file && (made.fresh || always)) plugin.openUrl("file://" + made.file);
+        });
+    }
+    readonly property bool wanted: ready && !hidden && !sessionLocked && (edgeDrop ? expanded || dragging || peek !== "" || retreat.running : expanded || visiblePlayer
         || design.designed || clock.active || dragging || hasFiles || aiVisible || !!live.first || hud.kind !== "" || option("idleHandle"))
     function updatePause() {
         if (playing || !resumePlayer || !pausedSec) pauseDelay.stop();
@@ -510,7 +619,7 @@ PluginMain {
         else if (landing==="chat") showChat(fromCommand);
         else showPage(landing,fromCommand);
     }
-    function hide() { preferencesOpen = false; hidden = true; volumeVisible = false; clearNotice(); expanded = false; sync(); }
+    function hide() { preferencesOpen = false; hidden = !edgeDrop; volumeVisible = false; clearNotice(); expanded = false; sync(); }
     function togglePanel(fromCommand) {
         if (!open || !expanded) show(fromCommand);
         else expanded = false;
@@ -537,13 +646,14 @@ PluginMain {
             root.showSettings(true);
             return "ok";
         }
+        function context() { return root.openContext(true) ? "ok" : "disabled"; }
         function studio() {
             if (root.sessionLocked) return "locked";
             root.studio();
             return "ok";
         }
         function status() {
-            return JSON.stringify({open: root.open, expanded: root.expanded, settings: root.preferencesOpen, studio: root.plugin.windows.isOpen("studio"), playing: root.playing,
+            return JSON.stringify({open: root.open, edgeDrop: root.edgeDrop, peek: root.peek, dropped: root.dropped, expanded: root.expanded, settings: root.preferencesOpen, studio: root.plugin.windows.isOpen("studio"), playing: root.playing,
                 taskCount: root.live.rows.length, taskState: root.live.first?.state || "",
                 taskPercent: root.live.first?.percent ?? -1,
                 autoOpacity: root.autoOpacity, opacity: Math.round(root.design.opacity),

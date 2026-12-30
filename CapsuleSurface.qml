@@ -6,6 +6,9 @@ Item {
     required property var design
     required property color fill
     required property real radius
+    // Over the bar, its clock and icons must not shine through.
+    property bool solid: false
+    readonly property color paint: solid ? fill : Qt.alpha(surface.fill, surface.design.opacity / 100)
     Loader {
         anchors.fill: parent
         active: surface.design.frost > 0 && surface.visible
@@ -19,6 +22,6 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: surface.radius
-        color: Qt.alpha(surface.fill, surface.design.opacity / 100)
+        color: surface.paint
     }
 }

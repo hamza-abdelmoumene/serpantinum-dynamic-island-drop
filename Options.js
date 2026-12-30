@@ -8,6 +8,7 @@ const pages = [
         { key: "autoOpacity", initial: true },
         { key: "followTheme", initial: false },
         { key: "barMode", initial: false, hint: "barHint" },
+        { key: "edgeDrop", initial: true, hint: "edgeDropHint" },
         { key: "accent", initial: "blue", swatches: ["blue", "mauve", "teal", "peach", "green", "pink"] },
         { key: "placement", initial: "topCenter", choices: ["topLeft", "topCenter", "topRight", "bottomLeft", "bottomCenter", "bottomRight"] },
         { key: "islandWidth", initial: 324, min: 280, max: 500, step: 2, unit: "px" },
@@ -62,6 +63,7 @@ const pages = [
         { key: "saveHistory", initial: false, hint: "saveHint" },
         { key: "aiWatch", initial: false, when: "liveActivities", hint: "watchDesc" },
         { key: "aiIndicator", initial: true, hint: "indicatorDesc" },
+        { key: "personalContext", initial: false, hint: "personalHint" },
         { key: "enterSends", initial: true, hint: "enterDesc" }
     ] }
 ]

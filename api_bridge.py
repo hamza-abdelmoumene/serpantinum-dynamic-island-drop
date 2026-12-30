@@ -98,7 +98,7 @@ def vault(op, item, key=""):
     args = [tool, op]
     if op == "store":
         args += ["--label=Dynamic Island · " + item["name"]]
-    args += ["application", "mrquster.dynamic-island", "connection", item["id"],
+    args += ["application", "hamza-abdelmoumene.dynamic-island-drop", "connection", item["id"],
              "destination", hashlib.sha256(scope).hexdigest()]
     try:
         result = subprocess.run(args, input=key.encode(), stdout=subprocess.PIPE,
