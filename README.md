@@ -2,7 +2,7 @@
 
 [MrQuster's Dynamic Island](https://github.com/MrQuster/serpantinum-dynamic-island), hidden until you want it. Rest the pointer on the top middle of the screen and the island drops from the edge, over the bar. Move away and it slides back up.
 
-![The island dropped from the top edge of the screen, over the bar](preview.png)
+![The island drops from the top edge of the screen: player, focus timer and running tasks](preview.png)
 
 This is a modified version of Dynamic Island 0.4.2. The music player, chat, notes, timer, translation, calendar, phone and file shelf are MrQuster's work and work the same way. Please report problems with the drop here, not to the original.
 
